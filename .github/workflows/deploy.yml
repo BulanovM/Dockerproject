@@ -1,1 +1,103 @@
+name: Deploy to Yandex Cloud
 
+on:
+  push:
+    branches: [main]
+
+env:
+  REGISTRY: cr.yandex
+  IMAGE_NAME: app
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Yandex Cloud
+        uses: yc-actions/yc-ai-auth@v1
+        with:
+          yc-sa-json-credentials: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
+
+      - name: Login to Container Registry
+        run: |
+          docker login -u json_key -p "$(yc iam create-token)" ${{ env.REGISTRY }}
+
+      - name: Build & push image
+        run: |
+          IMAGE=${{ env.REGISTRY }}/${{ secrets.YC_REGISTRY_ID }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          docker build -t $IMAGE ./app
+          docker push $IMAGE
+          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+
+      - name: Get kubeconfig
+        run: |
+          yc managed-kubernetes cluster get-credentials \
+            --name ${{ secrets.YC_CLUSTER_NAME }} --external
+
+      - name: Deploy to Kubernetes
+        run: |
+          kubectl set image deployment/web-app \
+            app-container=${{ env.IMAGE }} \
+            --record || \
+          kubectl apply -f - <<EOF
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: web-app
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app: web-app
+            template:
+              metadata:
+                labels:
+                  app: web-app
+              spec:
+                containers:
+                - name: app-container
+                  image: ${{ env.IMAGE }}
+                  ports:
+                  - containerPort: 8080
+                  env:
+                  - name: DB_HOST
+                    valueFrom:
+                      secretKeyRef:
+                        name: db-creds
+                        key: host
+                  - name: DB_NAME
+                    valueFrom:
+                      secretKeyRef:
+                        name: db-creds
+                        key: name
+                  - name: DB_USER
+                    valueFrom:
+                      secretKeyRef:
+                        name: db-creds
+                        key: user
+                  - name: DB_PASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: db-creds
+                        key: password
+          ---
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: web-app
+          spec:
+            type: LoadBalancer
+            ports:
+            - port: 80
+              targetPort: 8080
+            selector:
+              app: web-app
+          EOF
+
+      - name: Create DB secret (idempotent)
+        run: |
+          kubectl create secret generic db-creds --from-literal=host="${{ secrets.DB_HOST }}" \
+            --from-literal=name="app_db" --from-literal=user="db_user" \
+            --from-literal=password="${{ secrets.DB_PASSWORD }}" \
+            --dry-run=client -o yaml | kubectl apply -f -
