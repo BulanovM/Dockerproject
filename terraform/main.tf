@@ -12,7 +12,7 @@ provider "yandex" {
   folder_id = var.folder_id
 }
 
-# ---------- Ищем существующую сеть и подсеть ----------
+
 data "yandex_vpc_network" "existing" {
   name = var.network_name
 }
@@ -21,7 +21,6 @@ data "yandex_vpc_subnet" "existing" {
   name = var.subnet_name
 }
 
-# ---------- Security Group ----------
 resource "yandex_vpc_security_group" "k8s_sg" {
   name       = "k8s-sg"
   network_id = data.yandex_vpc_network.existing.id
@@ -46,7 +45,7 @@ resource "yandex_vpc_security_group" "k8s_sg" {
   }
 }
 
-# ---------- Service Account и роли ----------
+
 resource "yandex_iam_service_account" "k8s_sa" {
   name = "k8s-sa"
 }
@@ -75,12 +74,12 @@ resource "yandex_resourcemanager_folder_iam_member" "images_puller" {
   member    = "serviceAccount:${yandex_iam_service_account.k8s_sa.id}"
 }
 
-# ---------- Container Registry ----------
+
 resource "yandex_container_registry" "lab_cr" {
   name = "lab-registry"
 }
 
-# ---------- Managed Kubernetes ----------
+
 resource "yandex_kubernetes_cluster" "lab_cluster" {
   name       = "lab-k8s"
   network_id = data.yandex_vpc_network.existing.id
@@ -112,7 +111,7 @@ resource "yandex_kubernetes_cluster" "lab_cluster" {
   }
 }
 
-# ---------- Node Group с preemptible узлами и SSD ----------
+
 resource "yandex_kubernetes_node_group" "lab_nodes" {
   cluster_id = yandex_kubernetes_cluster.lab_cluster.id
   name       = "lab-nodes"
@@ -156,7 +155,7 @@ resource "yandex_kubernetes_node_group" "lab_nodes" {
   }
 }
 
-# ---------- Managed PostgreSQL ----------
+
 resource "yandex_mdb_postgresql_cluster" "lab_pg" {
   name        = "lab-postgres"
   environment = "PRESTABLE"
