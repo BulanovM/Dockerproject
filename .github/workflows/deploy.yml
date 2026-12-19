@@ -7,7 +7,6 @@ on:
 env:
   REGISTRY: cr.yandex
   IMAGE_NAME: app
-
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
