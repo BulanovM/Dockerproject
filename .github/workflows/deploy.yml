@@ -20,9 +20,14 @@ jobs:
         with:
           yc-sa-json-credentials: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
 
+      - name: Install yc CLI
+        run: |
+          curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash
+          echo "$HOME/yandex-cloud/bin" >> $GITHUB_PATH
+
       - name: Login to Container Registry
         run: |
-          docker login -u json_key -p "$(yc iam create-token)" ${{ env.REGISTRY }}
+          echo "${{ steps.issue-iam-token.outputs.token }}" | docker login --username iam --password-stdin ${{ env.REGISTRY }}
 
       - name: Build & push image
         run: |
@@ -35,13 +40,24 @@ jobs:
         run: |
           yc managed-kubernetes cluster get-credentials \
             --name ${{ secrets.YC_CLUSTER_NAME }} --external
+        env:
+          YC_TOKEN: ${{ steps.issue-iam-token.outputs.token }}
+
+      - name: Create DB secret (idempotent)
+        run: |
+          kubectl create secret generic db-creds \
+            --from-literal=host="${{ secrets.DB_HOST }}" \
+            --from-literal=name="app_db" \
+            --from-literal=user="db_user" \
+            --from-literal=password="${{ secrets.DB_PASSWORD }}" \
+            --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Deploy to Kubernetes
         run: |
           kubectl set image deployment/web-app \
-            app-container=${{ env.IMAGE }} \
-            --record || \
-          kubectl apply -f - <<EOF
+            app=${{ env.IMAGE }} \
+            --record || true
+          kubectl apply -f - <<'EOF'
           apiVersion: apps/v1
           kind: Deployment
           metadata:
@@ -57,8 +73,8 @@ jobs:
                   app: web-app
               spec:
                 containers:
-                - name: app-container
-                  image: ${{ env.IMAGE }}
+                - name: app
+                  image: placeholder
                   ports:
                   - containerPort: 8080
                   env:
@@ -88,17 +104,11 @@ jobs:
           metadata:
             name: web-app
           spec:
-            type: LoadBalancer
+            type: NodePort
             ports:
             - port: 80
               targetPort: 8080
             selector:
               app: web-app
           EOF
-
-      - name: Create DB secret (idempotent)
-        run: |
-          kubectl create secret generic db-creds --from-literal=host="${{ secrets.DB_HOST }}" \
-            --from-literal=name="app_db" --from-literal=user="db_user" \
-            --from-literal=password="${{ secrets.DB_PASSWORD }}" \
-            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl set image deployment/web-app app=${{ env.IMAGE }}
