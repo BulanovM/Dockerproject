@@ -58,9 +58,7 @@ jobs:
 
       - name: Deploy to Kubernetes
         run: |
-          kubectl set image deployment/web-app \
-            app=${{ env.IMAGE }} \
-            --record || true
+          kubectl delete deployment web-app --ignore-not-found=true
           kubectl apply -f - <<'EOF'
           apiVersion: apps/v1
           kind: Deployment
@@ -115,6 +113,5 @@ jobs:
             selector:
               app: web-app
           EOF
-          kubectl set image deployment/web-app app=${{ env.IMAGE }}
         env:
           YC_IAM_TOKEN: ${{ steps.issue-iam-token.outputs.token }}
