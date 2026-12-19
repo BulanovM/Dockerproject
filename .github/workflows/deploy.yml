@@ -14,8 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Authenticate to Yandex Cloud
-        uses: yc-actions/yc-ai-auth@v1
+      - name: Get IAM Token (Yandex)
+        id: issue-iam-token
+        uses: yc-actions/yc-iam-token@v1
         with:
           yc-sa-json-credentials: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
 
