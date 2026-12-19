@@ -6,12 +6,10 @@ terraform {
     }
   }
 }
-
 provider "yandex" {
   zone      = var.zone
   folder_id = var.folder_id
 }
-
 
 data "yandex_vpc_network" "existing" {
   name = var.network_name
@@ -24,7 +22,6 @@ data "yandex_vpc_subnet" "existing" {
 resource "yandex_vpc_security_group" "k8s_sg" {
   name       = "k8s-sg"
   network_id = data.yandex_vpc_network.existing.id
-
   ingress {
     protocol          = "TCP"
     from_port         = 0
@@ -49,13 +46,11 @@ resource "yandex_vpc_security_group" "k8s_sg" {
 resource "yandex_iam_service_account" "k8s_sa" {
   name = "k8s-sa"
 }
-
 resource "yandex_resourcemanager_folder_iam_member" "k8s_admin" {
   folder_id = var.folder_id
   role      = "k8s.clusters.agent"
   member    = "serviceAccount:${yandex_iam_service_account.k8s_sa.id}"
 }
-
 resource "yandex_resourcemanager_folder_iam_member" "k8s_nodes_agent" {
   folder_id = var.folder_id
   role      = "k8s.tunnelClusters.agent"
@@ -78,7 +73,6 @@ resource "yandex_resourcemanager_folder_iam_member" "images_puller" {
 resource "yandex_container_registry" "lab_cr" {
   name = "lab-registry"
 }
-
 
 resource "yandex_kubernetes_cluster" "lab_cluster" {
   name       = "lab-k8s"
@@ -110,7 +104,6 @@ resource "yandex_kubernetes_cluster" "lab_cluster" {
     delete = "60m"
   }
 }
-
 
 resource "yandex_kubernetes_node_group" "lab_nodes" {
   cluster_id = yandex_kubernetes_cluster.lab_cluster.id
@@ -154,13 +147,10 @@ resource "yandex_kubernetes_node_group" "lab_nodes" {
     delete = "60m"
   }
 }
-
-
 resource "yandex_mdb_postgresql_cluster" "lab_pg" {
   name        = "lab-postgres"
   environment = "PRESTABLE"
   network_id  = data.yandex_vpc_network.existing.id
-
   config {
     version = "15"
     resources {
@@ -169,19 +159,16 @@ resource "yandex_mdb_postgresql_cluster" "lab_pg" {
       disk_type_id       = "network-ssd"
     }
   }
-
   host {
     zone      = data.yandex_vpc_subnet.existing.zone
     subnet_id = data.yandex_vpc_subnet.existing.id
   }
 }
-
 resource "yandex_mdb_postgresql_user" "db_user" {
   cluster_id = yandex_mdb_postgresql_cluster.lab_pg.id
   name       = "db_user"
   password   = var.db_password
 }
-
 resource "yandex_mdb_postgresql_database" "app_db" {
   cluster_id = yandex_mdb_postgresql_cluster.lab_pg.id
   name       = "app_db"
