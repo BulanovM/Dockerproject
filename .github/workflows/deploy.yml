@@ -53,6 +53,8 @@ jobs:
             --from-literal=user="db_user" \
             --from-literal=password="${{ secrets.DB_PASSWORD }}" \
             --dry-run=client -o yaml | kubectl apply -f -
+        env:
+          YC_IAM_TOKEN: ${{ steps.issue-iam-token.outputs.token }}
 
       - name: Deploy to Kubernetes
         run: |
@@ -76,7 +78,7 @@ jobs:
               spec:
                 containers:
                 - name: app
-                  image: placeholder
+                  image: ${{ env.IMAGE }}
                   ports:
                   - containerPort: 8080
                   env:
@@ -114,3 +116,5 @@ jobs:
               app: web-app
           EOF
           kubectl set image deployment/web-app app=${{ env.IMAGE }}
+        env:
+          YC_IAM_TOKEN: ${{ steps.issue-iam-token.outputs.token }}
