@@ -3,7 +3,6 @@ name: Deploy to Yandex Cloud
 on:
   push:
     branches: [main]
-
 env:
   REGISTRY: cr.yandex
   IMAGE_NAME: app
